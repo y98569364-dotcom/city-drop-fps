@@ -45,8 +45,8 @@ jobs:
       - name: Patch version, package and landscape orientation
         run: |
           GRADLE=android/app/build.gradle
-          sed -i -E 's/versionCode [0-9]+/versionCode 1/' "$GRADLE"
-          sed -i -E 's/versionName "[^"]*"/versionName "1.0"/' "$GRADLE"
+          sed -i -E 's/versionCode [0-9]+/versionCode 2/' "$GRADLE"
+          sed -i -E 's/versionName "[^"]*"/versionName "2.0"/' "$GRADLE"
           sed -i -E 's/applicationId "[^"]*"/applicationId "com.citydrop.outbreak"/' "$GRADLE"
           sed -i -E 's/namespace = "[^"]*"/namespace = "com.citydrop.outbreak"/' "$GRADLE"
           sed -i -E "s/namespace '[^']*'/namespace 'com.citydrop.outbreak'/" "$GRADLE"
@@ -147,11 +147,11 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk CityDrop-Outbreak-V1.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk CityDrop-Outbreak-V2.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CityDrop-Outbreak-V1
-          path: CityDrop-Outbreak-V1.apk
+          name: CityDrop-Outbreak-V2
+          path: CityDrop-Outbreak-V2.apk
           retention-days: 30
