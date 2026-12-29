@@ -1,0 +1,1 @@
+{"dependencies":{"@capacitor/android":"^7.0.0","@capacitor/app":"^7.0.0","@capacitor/core":"^7.0.0","three":"^0.180.0"},"devDependencies":{"vite":"^6.0.0"},"name":"city-drop-outbreak","private":true,"scripts":{"build":"vite build","dev":"vite","preview":"vite preview"},"type":"module","version":"1.0.0"}

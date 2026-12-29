@@ -1,0 +1,20 @@
+# Dependencies and web build output
+node_modules/
+dist/
+
+# Android / Gradle build outputs (the android/ project itself is generated
+# by `npx cap add android` in CI, but if it is committed locally, keep the
+# build products out of git)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# Misc
+.DS_Store
+*.log
+
+# NOTE: public/assets/** (images, sliced props, audio) are source assets
+# and must always be committed — do not ignore them.

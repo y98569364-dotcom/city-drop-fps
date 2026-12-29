@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f0a">
+<title>City Drop: Outbreak</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- damage overlay (blood_vignette_alpha) -->
+<div id="hurt-vignette"></div>
+<div id="heal-flash"></div>
+
+<!-- ===================== HUD ===================== -->
+<div id="hud" class="hidden">
+  <canvas id="radar" width="132" height="132"></canvas>
+
+  <div id="wave-pill">
+    <span id="wave-label">WAVE 1/3</span>
+    <span id="enemies-label">ENEMIES LEFT 8</span>
+  </div>
+
+  <div id="boss-bar" class="hidden">
+    <div id="boss-name">OUTBREAK ALPHA</div>
+    <div id="boss-track"><div id="boss-fill"></div></div>
+  </div>
+
+  <div id="crosshair">
+    <span class="ch-line ch-t"></span><span class="ch-line ch-b"></span>
+    <span class="ch-line ch-l"></span><span class="ch-line ch-r"></span>
+    <span id="ch-dot"></span>
+  </div>
+  <div id="hitmarker">
+    <span class="hm hm-tl"></span><span class="hm hm-tr"></span>
+    <span class="hm hm-bl"></span><span class="hm hm-br"></span>
+  </div>
+
+  <div id="damage-numbers"></div>
+
+  <div id="wave-banner" class="hidden">
+    <img id="banner-img" alt="">
+    <div id="banner-text">
+      <div id="banner-title">WAVE 1</div>
+      <div id="banner-sub">RUNNERS INBOUND</div>
+    </div>
+  </div>
+
+  <div id="bottom-center">
+    <div id="hp-wrap">
+      <svg viewBox="0 0 24 24" class="hp-icon"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.4 5 5.8 5c2 0 3.4 1.1 4.2 2.4h4C14.8 6.1 16.2 5 18.2 5c3.4 0 5.4 3.6 3.8 6.7C19.5 16.3 12 21 12 21z" transform="scale(0.92) translate(1,0)"/></svg>
+      <div id="hp-track"><div id="hp-fill"></div></div>
+      <span id="hp-num">100</span>
+    </div>
+    <div id="ammo-wrap">
+      <span id="ammo-mag">30</span><span id="ammo-reserve">/ 120</span>
+      <span id="weapon-name">AR RIFLE</span>
+    </div>
+    <div id="weapon-slots">
+      <div class="slot active" id="slot-rifle">1&nbsp;AR</div>
+      <div class="slot" id="slot-pistol">2&nbsp;P9</div>
+    </div>
+  </div>
+
+  <div id="drop-hint" class="hidden">STEER WITH THE STICK — LAND IN THE PLAZA</div>
+  <div id="toast" class="hidden"></div>
+
+  <!-- touch controls -->
+  <div id="joystick"><div id="joy-knob"></div></div>
+  <div id="look-area"></div>
+
+  <button id="btn-fire" class="tbtn" aria-label="Fire">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="1.8"/></svg>
+  </button>
+  <button id="btn-ads" class="tbtn small" aria-label="Aim">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="1.8"/></svg>
+  </button>
+  <button id="btn-reload" class="tbtn small" aria-label="Reload">
+    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="btn-jump" class="tbtn small" aria-label="Jump">
+    <svg viewBox="0 0 24 24"><path d="M12 20V6M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="btn-crouch" class="tbtn small" aria-label="Crouch">
+    <svg viewBox="0 0 24 24"><path d="M12 4v14M5 12l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button id="btn-medkit" class="tbtn small" aria-label="Use medkit">
+    <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 7V5a3 3 0 0 1 6 0v2M12 10v7M8.5 13.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span id="medkit-count">1</span>
+  </button>
+  <button id="btn-swap" class="tbtn small" aria-label="Swap weapon">
+    <svg viewBox="0 0 24 24"><path d="M4 8h13M14 4l4 4-4 4M20 16H7M10 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,1)"/></svg>
+  </button>
+  <button id="btn-pause" class="tbtn small" aria-label="Pause">
+    <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<!-- ===================== MAIN MENU ===================== -->
+<div id="menu">
+  <div id="menu-bg"></div>
+  <div id="menu-shade"></div>
+  <div id="menu-content">
+    <div id="game-title">CITY DROP<span>OUTBREAK</span></div>
+    <div id="game-sub">PARACHUTE IN. HOLD THE PLAZA. SURVIVE 3 WAVES.</div>
+    <button id="btn-play">DROP IN</button>
+    <div id="menu-settings">
+      <div class="setting-row">
+        <span class="setting-label">GRAPHICS</span>
+        <div class="seg" id="gfx-seg">
+          <button data-gfx="low">LOW</button>
+          <button data-gfx="balanced" class="active">BALANCED</button>
+          <button data-gfx="high">HIGH</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">AIM SENSITIVITY</span>
+        <input type="range" id="sens-slider" min="40" max="220" value="100">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">AUDIO</span>
+        <button id="audio-toggle" class="toggle on">ON</button>
+      </div>
+    </div>
+    <div id="menu-controls-hint">LEFT STICK MOVE &middot; DRAG RIGHT SIDE TO LOOK &middot; HOLD FIRE AND DRAG TO AIM</div>
+  </div>
+</div>
+
+<!-- ===================== PAUSE ===================== -->
+<div id="pause-menu" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-title">PAUSED</div>
+    <button id="btn-resume" class="panel-btn primary">RESUME</button>
+    <button id="btn-restart" class="panel-btn">RESTART MATCH</button>
+    <div class="setting-row">
+      <span class="setting-label">GRAPHICS</span>
+      <div class="seg" id="gfx-seg-pause">
+        <button data-gfx="low">LOW</button>
+        <button data-gfx="balanced" class="active">BALANCED</button>
+        <button data-gfx="high">HIGH</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">AIM SENSITIVITY</span>
+      <input type="range" id="sens-slider-pause" min="40" max="220" value="100">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">AUDIO</span>
+      <button id="audio-toggle-pause" class="toggle on">ON</button>
+    </div>
+    <button id="btn-quit" class="panel-btn danger">QUIT TO MENU</button>
+  </div>
+</div>
+
+<!-- ===================== DEFEAT ===================== -->
+<div id="defeat" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-title red">YOU DIED</div>
+    <div class="panel-sub" id="defeat-sub">THE PLAZA HAS FALLEN</div>
+    <div class="stats" id="defeat-stats"></div>
+    <button id="btn-retry" class="panel-btn primary">DROP AGAIN</button>
+    <button id="btn-defeat-menu" class="panel-btn">MAIN MENU</button>
+  </div>
+</div>
+
+<!-- ===================== VICTORY ===================== -->
+<div id="victory" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-title gold">PLAZA HELD</div>
+    <div class="panel-sub">ALL 3 WAVES CLEARED — CITY SECURED</div>
+    <div class="stats" id="victory-stats"></div>
+    <button id="btn-again" class="panel-btn primary">PLAY AGAIN</button>
+    <button id="btn-victory-menu" class="panel-btn">MAIN MENU</button>
+  </div>
+</div>
+
+<div id="rotate-hint" class="hidden">ROTATE YOUR PHONE TO LANDSCAPE</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
