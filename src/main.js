@@ -28,9 +28,71 @@ const GFX_PRESETS = {
   high: { pixelRatio: 1.4, shadows: true, shadowSize: 1024 },
 };
 
+// ------------------------------------------------- error overlay + early UI
+// V1 bug: a WebGL init failure before handler registration left every menu
+// button dead with no feedback. Register menu/settings handlers FIRST and
+// surface any init/click error on screen instead of failing silently.
+function showError(err) {
+  try {
+    const box = $('error-overlay');
+    const msg = (err && (err.stack || err.message)) || String(err);
+    box.textContent = 'ERROR: ' + msg;
+    box.classList.remove('hidden');
+  } catch (_) { /* overlay itself unavailable */ }
+  console.error(err);
+}
+window.addEventListener('error', (e) => showError(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => showError(e.reason));
+const safe = (fn) => () => { try { fn(); } catch (err) { showError(err); } };
+
+$('btn-play').addEventListener('click', safe(() => startMatch()));
+$('btn-resume').addEventListener('click', safe(() => resumeGame()));
+$('btn-restart').addEventListener('click', safe(() => startMatch()));
+$('btn-quit').addEventListener('click', safe(() => quitToMenu()));
+$('btn-retry').addEventListener('click', safe(() => startMatch()));
+$('btn-defeat-menu').addEventListener('click', safe(() => quitToMenu()));
+$('btn-again').addEventListener('click', safe(() => startMatch()));
+$('btn-victory-menu').addEventListener('click', safe(() => quitToMenu()));
+for (const segId of ['gfx-seg', 'gfx-seg-pause']) {
+  for (const btn of $(segId).querySelectorAll('button')) {
+    btn.addEventListener('click', safe(() => {
+      settings.gfx = btn.dataset.gfx;
+      applyGraphics();
+    }));
+  }
+}
+for (const sliderId of ['sens-slider', 'sens-slider-pause']) {
+  $(sliderId).addEventListener('input', (e) => {
+    settings.sensitivity = e.target.value / 100;
+    $('sens-slider').value = e.target.value;
+    $('sens-slider-pause').value = e.target.value;
+  });
+}
+for (const toggleId of ['audio-toggle', 'audio-toggle-pause']) {
+  $(toggleId).addEventListener('click', safe(() => {
+    settings.audio = !settings.audio;
+    audio.setEnabled(settings.audio);
+    for (const id of ['audio-toggle', 'audio-toggle-pause']) {
+      $(id).textContent = settings.audio ? 'ON' : 'OFF';
+      $(id).classList.toggle('on', settings.audio);
+    }
+  }));
+}
+
 // ------------------------------------------------------------------ renderer
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  // Some Mali WebViews reject high-performance/antialias combos; retry plain.
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  } catch (err2) {
+    showError(err2);
+    throw err2;
+  }
+}
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,13 +160,19 @@ function pbrMat(base, opts = {}) {
     new THREE.SphereGeometry(320, 24, 16),
     new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
   scene.add(dome);
-  const envTex = texLoader.load(`${IMG}sky_dusk.jpg`);
-  envTex.colorSpace = THREE.SRGBColorSpace;
-  envTex.mapping = THREE.EquirectangularReflectionMapping;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromEquirectangular(envTex).texture;
-  scene.environmentIntensity = 0.5;
-  pmrem.dispose();
+  // PMREM only AFTER the sky image has loaded: baking from an unloaded
+  // texture renders with an incomplete texture and can throw on Mali GPUs,
+  // which killed all menu handlers in V1.
+  texLoader.load(`${IMG}sky_dusk.jpg`, (envTex) => {
+    try {
+      envTex.colorSpace = THREE.SRGBColorSpace;
+      envTex.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromEquirectangular(envTex).texture;
+      scene.environmentIntensity = 0.5;
+      pmrem.dispose();
+    } catch (err) { console.warn('PMREM env skipped', err); }
+  });
 }
 
 // -------------------------------------------------------------------- lights
@@ -1510,14 +1578,7 @@ function quitToMenu() {
   audio.resumeLoops();
 }
 
-$('btn-play').addEventListener('click', startMatch);
-$('btn-resume').addEventListener('click', resumeGame);
-$('btn-restart').addEventListener('click', startMatch);
-$('btn-quit').addEventListener('click', quitToMenu);
-$('btn-retry').addEventListener('click', startMatch);
-$('btn-defeat-menu').addEventListener('click', quitToMenu);
-$('btn-again').addEventListener('click', startMatch);
-$('btn-victory-menu').addEventListener('click', quitToMenu);
+// Menu handlers registered early at top of file (V2 fix).
 
 // ------------------------------------------------------------------- settings
 function applyGraphics() {
@@ -1535,31 +1596,7 @@ function applyGraphics() {
     }
   }
 }
-for (const segId of ['gfx-seg', 'gfx-seg-pause']) {
-  for (const btn of $(segId).querySelectorAll('button')) {
-    btn.addEventListener('click', () => {
-      settings.gfx = btn.dataset.gfx;
-      applyGraphics();
-    });
-  }
-}
-for (const sliderId of ['sens-slider', 'sens-slider-pause']) {
-  $(sliderId).addEventListener('input', (e) => {
-    settings.sensitivity = e.target.value / 100;
-    $('sens-slider').value = e.target.value;
-    $('sens-slider-pause').value = e.target.value;
-  });
-}
-for (const toggleId of ['audio-toggle', 'audio-toggle-pause']) {
-  $(toggleId).addEventListener('click', () => {
-    settings.audio = !settings.audio;
-    audio.setEnabled(settings.audio);
-    for (const id of ['audio-toggle', 'audio-toggle-pause']) {
-      $(id).textContent = settings.audio ? 'ON' : 'OFF';
-      $(id).classList.toggle('on', settings.audio);
-    }
-  });
-}
+// Settings handlers registered early at top of file (V2 fix).
 
 // -------------------------------------------------------------------- resize
 function onResize() {
